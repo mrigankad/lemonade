@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <random>
 
 using namespace lemon;
 
@@ -200,8 +201,9 @@ int main() {
     check(total(vk(vk_no_nvidia_icd)) == 29.0,
           "Vulkan split: only GPUs of vendors with a Vulkan driver are counted");
     {
-        const auto dir = std::filesystem::temp_directory_path() / "lemon_vk_icd_test";
-        std::filesystem::remove_all(dir);
+        // A fixed path would let parallel test runs delete each other's manifests.
+        const auto dir = std::filesystem::temp_directory_path() /
+            ("lemon_vk_icd_test_" + std::to_string(std::random_device{}()));
         std::filesystem::create_directories(dir);
         std::ofstream(dir / "radeon_icd.x86_64.json") << "{}";
         const auto amd_only = llamacpp_vulkan_drivers({dir.string()}, std::nullopt, std::nullopt);
@@ -245,6 +247,9 @@ int main() {
     check(fit_mode("--fit on", nullptr, nullptr, "off") == std::optional<bool>(true) &&
           fit_mode("--fit=on", nullptr, nullptr, "off") == std::optional<bool>(true),
           "explicit --fit on overrides inherited fit off");
+    check(fit_mode("--fit enabled") == std::optional<bool>(true) &&
+          fit_mode("", nullptr, nullptr, "enabled") == std::optional<bool>(true),
+          "--fit enabled is truthy like llama.cpp's is_truthy");
     check(fit_mode("--fit off") == std::optional<bool>(false) &&
           fit_mode("-fit=off") == std::optional<bool>(false) &&
           fit_mode("", nullptr, nullptr, "off") == std::optional<bool>(false) &&
@@ -272,8 +277,9 @@ int main() {
               std::optional<int>(2),
           "vLLM world size from tensor and pipeline parallelism");
     check(!vllm_parallel_world_size("-tp x") && !vllm_parallel_world_size("-tp 0") &&
-          !vllm_parallel_world_size("-tp 2 -dp 2"),
-          "vLLM: unreadable sizes or data-parallel replicas keep the single pool");
+          !vllm_parallel_world_size("-tp 2 -dp 2") &&
+          !vllm_parallel_world_size("-tp 65536 -pp 65536"),
+          "vLLM: unreadable, overflowing or data-parallel layouts keep the single pool");
     check(!select_vllm_split_memory(rocm_inv, 2, {}),
           "vLLM split: HIP device 0 is the iGPU, so TP=2 would not use two dGPUs");
     auto vllm_inv = rocm_inv;

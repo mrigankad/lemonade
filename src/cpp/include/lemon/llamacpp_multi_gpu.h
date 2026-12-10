@@ -94,7 +94,8 @@ inline std::optional<bool> llamacpp_layer_split_fit_mode(
     const std::string fit = llamacpp_multi_gpu_lower(fit_mode);
     // fit leaves a user-set layer count alone, so the default split applies.
     if (llamacpp_multi_gpu_lower(gpu_layers) != "auto") return false;
-    if (fit == "on" || fit == "true" || fit == "1" || fit == "yes") return true;
+    if (fit == "on" || fit == "enabled" || fit == "true" || fit == "1" ||
+        fit == "yes") return true;
     // Unknown values are treated like off: the stricter proportional model.
     return false;
 }
@@ -545,6 +546,8 @@ inline std::optional<int> vllm_parallel_world_size(const std::string& custom_arg
     }
     // Data-parallel replicas each hold the whole model on their own GPUs.
     if (data != 1) return std::nullopt;
+    // The product selects GPUs below; reject an overflow before it wraps.
+    if (tensor > (std::numeric_limits<int>::max)() / pipeline) return std::nullopt;
     return tensor * pipeline;
 }
 
